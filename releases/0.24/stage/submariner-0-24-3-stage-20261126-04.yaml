@@ -1,0 +1,56 @@
+---
+apiVersion: appstudio.redhat.com/v1alpha1
+kind: Release
+metadata:
+  name: submariner-0-24-3-stage-20261126-04
+  namespace: submariner-tenant
+  labels:
+    release.appstudio.openshift.io/author: 'dfarrell07'
+spec:
+  releasePlan: submariner-release-plan-stage-0-24
+  snapshot: submariner-0-24-20261126-124209-000
+  data:
+    releaseNotes:
+      type: RHSA
+      issues:
+        fixed:
+          # CVE Issues (10 - excludes VEX-justified CVEs):
+          - id: ACM-38394
+            source: issues.redhat.com
+          - id: ACM-38395
+            source: issues.redhat.com
+          - id: ACM-38398
+            source: issues.redhat.com
+          - id: ACM-38401
+            source: issues.redhat.com
+          - id: ACM-38404
+            source: issues.redhat.com
+          - id: ACM-38405
+            source: issues.redhat.com
+          - id: ACM-38408
+            source: issues.redhat.com
+          - id: ACM-38409
+            source: issues.redhat.com
+          - id: ACM-47366
+            source: issues.redhat.com
+      cves:
+        # CVE-2026-63209 (lighthouse-coredns)
+        - key: CVE-2026-63209
+          component: lighthouse-coredns-0-24
+        # CVE-2026-66784 (9 components - actual vulnerability fix)
+        - key: CVE-2026-66784
+          component: lighthouse-agent-0-24
+        - key: CVE-2026-66784
+          component: lighthouse-coredns-0-24
+        - key: CVE-2026-66784
+          component: subctl-0-24
+        - key: CVE-2026-66784
+          component: submariner-gateway-0-24
+        - key: CVE-2026-66784
+          component: submariner-globalnet-0-24
+        - key: CVE-2026-66784
+          component: submariner-operator-0-24
+        - key: CVE-2026-66784
+          component: submariner-route-agent-0-24
+        - key: CVE-2026-66784
+          component: submariner-bundle-0-24
