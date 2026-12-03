@@ -46,6 +46,54 @@ usage() {
   echo "         $0 0.25.1 --close    # after the release has shipped"
 }
 
+check_prerequisites() {
+  local errors=0
+
+  # Check konflux-release-data repository
+  if [ ! -d "$HOME/konflux/konflux-release-data" ]; then
+    echo "❌ ERROR: konflux-release-data repository not found" >&2
+    echo "   Expected location: ~/konflux/konflux-release-data" >&2
+    echo "   Clone it with:" >&2
+    echo "   git clone https://gitlab.cee.redhat.com/releng/konflux-release-data.git ~/konflux/konflux-release-data" >&2
+    errors=$((errors + 1))
+  elif [ ! -d "$HOME/konflux/konflux-release-data/.git" ]; then
+    echo "❌ ERROR: ~/konflux/konflux-release-data exists but is not a git repository" >&2
+    errors=$((errors + 1))
+  fi
+
+  # Check Konflux cluster access and submariner-tenant permissions
+  if ! oc whoami &>/dev/null; then
+    echo "❌ ERROR: Not logged in to Konflux cluster" >&2
+    echo "   Login with:" >&2
+    echo "   oc login --web https://api.kflux-prd-rh02.0fk9.p1.openshiftapps.com:6443/" >&2
+    errors=$((errors + 1))
+  else
+    # Check if user can access submariner-tenant namespace
+    if ! oc get namespace submariner-tenant &>/dev/null; then
+      echo "❌ ERROR: Cannot access submariner-tenant namespace" >&2
+      echo "   Either the namespace doesn't exist or you don't have permissions" >&2
+      echo "   Request access: /add-team-member <your-username> maintainer" >&2
+      errors=$((errors + 1))
+    else
+      # Check if user can list releases (verify actual permissions)
+      if ! oc get releases -n submariner-tenant 2>&1 | head -1 | grep -q "NAME"; then
+        echo "❌ ERROR: Cannot list releases in submariner-tenant namespace" >&2
+        echo "   You may need maintainer or admin permissions" >&2
+        echo "   Request access: /add-team-member <your-username> maintainer" >&2
+        errors=$((errors + 1))
+      fi
+    fi
+  fi
+
+  if [ "$errors" -gt 0 ]; then
+    echo "" >&2
+    echo "Prerequisites check failed. Fix the above issues and try again." >&2
+    return 1
+  fi
+
+  return 0
+}
+
 # Resolve a 2-segment version (0.24) to a specific patch version.
 # Strategy: 1) Jira tracker, 2) downstream in-progress, 3) latest released
 #           (downstream prod YAMLs + upstream GitHub Releases), 4) default .0
@@ -1802,6 +1850,9 @@ if [ "${_AUTORELEASE_TESTING:-}" != "true" ]; then
     echo "ERROR: --complete, --refresh, --close, and --dry-run are mutually exclusive" >&2
     exit 1
   fi
+
+  # Check prerequisites (cluster access, repository cloned, permissions)
+  check_prerequisites || exit 1
 
   # If 2-segment version, resolve to specific patch
   if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]; then
