@@ -74,7 +74,7 @@ spec:
           - id: ACM-51812
             source: issues.redhat.com
       cves:
-        # CVE-2026-66784 (7 issues)
+        # CVE-2026-66784 (8 issues)
         - key: CVE-2026-66784
           component: lighthouse-agent-0-23
         - key: CVE-2026-66784
@@ -89,6 +89,8 @@ spec:
           component: submariner-operator-0-23
         - key: CVE-2026-66784
           component: submariner-route-agent-0-23
+        - key: CVE-2026-66784
+          component: submariner-bundle-0-23
         # CVE-2026-78659 (7 issues)
         - key: CVE-2026-78659
           component: lighthouse-agent-0-23
