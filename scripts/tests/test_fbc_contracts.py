@@ -380,7 +380,7 @@ class ConfigurationContracts(unittest.TestCase):
         for target in ('["v4.22"]', '["v5.0"]'):
             with self.assertRaisesRegex(ValueError, "target label"):
                 mod.validate_image_target(
-                    {"config": {"Labels": {"com.redhat.fbc.openshift.version": target}}}
+                    {"config": {"Labels": {"dev.konflux-ci.fbc.openshift.versions": target}}}
                 )
 
     def test_both_admissions_are_checked_before_either_write(self):

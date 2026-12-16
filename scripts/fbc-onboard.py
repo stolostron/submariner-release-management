@@ -1917,7 +1917,7 @@ def catalog_inputs(template, mapping, version, minimum):
 
 def validate_base_reference(image, version):
     # The deployed release filter derives OCP_VERSION from this exact tag when
-    # there is no com.redhat.fbc.openshift.version label (our Dockerfile has none).
+    # there is no dev.konflux-ci.fbc.openshift.versions label (our Dockerfile has none).
     require(
         image.count(":") == 1
         and image.rsplit(":", 1)[-1] == "v" + version.replace("-", "."),
@@ -1930,7 +1930,7 @@ def validate_image_target(config):
     # in release, and its array form is not supported by the pinned pruning task.
     labels = config.get("config", {}).get("Labels") or {}
     require(
-        "com.redhat.fbc.openshift.version" not in labels,
+        "dev.konflux-ci.fbc.openshift.versions" not in labels,
         "Unreviewed OCP target label overrides the base; review pipeline and release label support",
     )
 
