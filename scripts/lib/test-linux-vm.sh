@@ -118,7 +118,10 @@ assert_eq "VM missing: exits 1" "$RC" "1"
 assert_contains "VM missing: says how to create it" "$OUT" "make linux-vm-setup"
 assert_not_contains "VM missing: never runs limactl start (it would create a default VM)" "$CALLS" $'CALL\nstart'
 
-new_sandbox; rm "$SB/bin/limactl"
+# The sandbox prepends to $ORIG_PATH rather than replacing it, so deleting the
+# stub still resolves a real limactl on a host that has Lima installed. Point the
+# documented LIMACTL hook at the deleted stub so the lookup fails either way.
+new_sandbox; rm "$SB/bin/limactl"; export LIMACTL="$SB/bin/limactl"
 reexec /x/scripts/rpm-lockfile-update.sh
 assert_eq "no limactl: exits 1" "$RC" "1"
 assert_contains "no limactl: says how to install" "$OUT" "brew install lima"
