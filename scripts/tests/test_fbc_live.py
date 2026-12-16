@@ -326,7 +326,7 @@ class LiveEvidence(unittest.TestCase):
             lambda: self.arches.append("s390x"),
             lambda: setattr(self, "child_base", BASE.replace("v5.0", "v4.22")),
             lambda: setattr(
-                self, "child_labels", {"com.redhat.fbc.openshift.version": '["v4.22"]'}
+                self, "child_labels", {"dev.konflux-ci.fbc.openshift.versions": '["v4.22"]'}
             ),
             lambda: self.build["spec"]["pipelineSpec"].update(tasks=[]),
         ]
