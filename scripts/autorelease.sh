@@ -1523,6 +1523,23 @@ run_preflight() {
     echo "  ⚠ oc — not logged in; verifier gate steps can't self-confirm until you run: oc login --web <cluster>" >&2
   fi
 
+  # konflux-release-data — the Y-stream configureDownstream step edits this clone.
+  # Warn-only early hint: configure-downstream.sh already fails clearly when the
+  # clone is missing, and Z-stream runs never touch it, so blocking here would stop
+  # runs that don't need it at all.
+  # _PREFLIGHT_RELEASE_DATA may be set by tests to override the default path.
+  local _release_data="${_PREFLIGHT_RELEASE_DATA:-$HOME/konflux/konflux-release-data}"
+  if [ -d "$_release_data/.git" ]; then
+    echo "  ✓ konflux-release-data — $_release_data" >&2
+  elif [ -d "$_release_data" ]; then
+    echo "  ⚠ konflux-release-data: $_release_data exists but is not a git clone —" >&2
+    echo "    the Y-stream configure-downstream step will fail there" >&2
+  else
+    echo "  ⚠ konflux-release-data not found at $_release_data — the Y-stream" >&2
+    echo "    configure-downstream step needs it. To fix: git clone" >&2
+    echo "    https://gitlab.cee.redhat.com/releng/konflux-release-data.git $_release_data" >&2
+  fi
+
   # registry.redhat.io / ~/.docker/config.json — prod index probes (auto-close) use
   # "oc image extract" (reads ~/.docker/config.json) and "skopeo inspect" (reads
   # /run/containers/auth.json, then falls back to ~/.docker/config.json). Checking

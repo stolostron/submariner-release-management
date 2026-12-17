@@ -1867,7 +1867,23 @@ _pf_cleanup_registry() {
   _pf_reg_dir=""
   unset _PREFLIGHT_DOCKER_CFG
 }
-_pf_good_acli; _pf_good_gh; _pf_good_oc; _pf_good_registry
+# konflux-release-data helper: creates a temp directory containing .git so the
+# preflight sees a clone, and points _PREFLIGHT_RELEASE_DATA at it. Without the
+# override the probe reads $HOME/konflux/konflux-release-data, so the result
+# would depend on whether the machine running the tests happens to have it —
+# green locally for a release engineer, ⚠ on a CI runner.
+_pf_rd_dir=""
+_pf_good_release_data() {
+  _pf_rd_dir=$(mktemp -d)
+  mkdir -p "$_pf_rd_dir/.git"
+  _PREFLIGHT_RELEASE_DATA="$_pf_rd_dir"
+}
+_pf_cleanup_release_data() {
+  rm -rf "${_pf_rd_dir:-}"
+  _pf_rd_dir=""
+  unset _PREFLIGHT_RELEASE_DATA
+}
+_pf_good_acli; _pf_good_gh; _pf_good_oc; _pf_good_registry; _pf_good_release_data
 
 # All good → every line ✓, no warnings, returns 0.
 pf=$(run_preflight 2>&1); pf_rc=$?
@@ -1878,6 +1894,7 @@ assert_contains "preflight all-good: acli authed"  "$pf" "✓ acli — Jira auth
 assert_contains "preflight all-good: gh authed"    "$pf" "✓ gh — authenticated"
 assert_contains "preflight all-good: oc logged in (user shown)" "$pf" "✓ oc — logged in (kube:admin)"
 assert_contains "preflight all-good: registry.redhat.io ✓" "$pf" "✓ registry.redhat.io — credentials in"
+assert_contains "preflight all-good: konflux-release-data ✓" "$pf" "✓ konflux-release-data —"
 assert_not_contains "preflight all-good: no warnings" "$pf" "⚠"
 
 # gh unauthed → ⚠ with the login hint; unrelated probes stay ✓.
@@ -1893,6 +1910,27 @@ pf=$(run_preflight 2>&1)
 assert_contains "preflight oc-logged-out: ⚠ verifier note" "$pf" "verifier gate steps can't self-confirm"
 _pf_good_oc
 
+# konflux-release-data absent → ⚠ naming the Y-stream consequence and the clone fix.
+_PREFLIGHT_RELEASE_DATA="/nonexistent/konflux/konflux-release-data"
+pf=$(run_preflight 2>&1)
+assert_contains "preflight release-data-missing: ⚠ + Y-stream note" "$pf" \
+  "konflux-release-data not found at /nonexistent/konflux/konflux-release-data"
+assert_contains "preflight release-data-missing: clone hint" "$pf" \
+  "konflux-release-data.git"
+assert_contains "preflight release-data-missing: oc still ✓" "$pf" "✓ oc — logged in"
+_pf_good_release_data
+
+# konflux-release-data present but not a clone → ⚠ distinct from the missing case.
+_pf_rd_notgit=$(mktemp -d)
+_PREFLIGHT_RELEASE_DATA="$_pf_rd_notgit"
+pf=$(run_preflight 2>&1)
+assert_contains "preflight release-data-not-clone: ⚠ not a git clone" "$pf" \
+  "is not a git clone"
+assert_not_contains "preflight release-data-not-clone: no false ✓" "$pf" \
+  "✓ konflux-release-data"
+rm -rf "$_pf_rd_notgit"
+_pf_good_release_data
+
 # acli exits non-zero (not authenticated) → ⚠ + login hint.
 acli() { return 1; }
 pf=$(run_preflight 2>&1)
@@ -1904,10 +1942,11 @@ _pf_good_acli
 # For the registry check, point at a non-existent config file to simulate missing creds.
 acli() { return 1; }; gh() { return 1; }; oc() { return 1; }
 _PREFLIGHT_DOCKER_CFG="/nonexistent/docker/config.json"
+_PREFLIGHT_RELEASE_DATA="/nonexistent/konflux/konflux-release-data"
 run_preflight >/dev/null 2>&1; pf_rc=$?
 assert_eq "preflight all-fail: still returns 0 (never blocks)" "$pf_rc" "0"
-_pf_cleanup_registry
-_pf_good_acli; _pf_good_gh; _pf_good_oc; _pf_good_registry
+_pf_cleanup_registry; _pf_cleanup_release_data
+_pf_good_acli; _pf_good_gh; _pf_good_oc; _pf_good_registry; _pf_good_release_data
 
 # Fix 3: acli auth check calls "jira auth status" (not a remote API endpoint like
 # "jira project list").  acli runs as a simple command (not a pipeline), so
