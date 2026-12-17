@@ -295,7 +295,7 @@ assert_fails_clean "bundle: only push is bad" "$repo" "no valid path filter" "$b
 # ━━━ ACM mapping ━━━
 
 echo "=== ACM mapping ==="
-for pair in 0.7:2.0 0.20:2.13 0.24:2.17 0.25:5.0 0.25.1:5.0; do
+for pair in 0.7:2.0 0.20:2.13 0.24:2.17 0.25:5.0 0.25.1:5.0 0.26:5.1 0.26.1:5.1; do
   assert_eq "${pair%:*} is ${pair#*:}" "$(acm_version_for "${pair%:*}")" "${pair#*:}"
 done
 
@@ -306,7 +306,7 @@ acm_fails() {
   assert_eq "$name: fails" "$rc" 1
   assert_contains "$name: says why" "$err" "$want"
 }
-acm_fails "0.26 unknown" "a row for 26 to acm_version_for" acm_version_for 0.26
+acm_fails "0.27 unknown" "a row for 27 to acm_version_for" acm_version_for 0.27
 acm_fails "0.6 too old" "minimum is 0.7" acm_version_for 0.6
 acm_fails "1.0 not a Submariner version" "Invalid Submariner version" acm_version_for 1.0
 
@@ -347,9 +347,9 @@ detect() {
 }
 detect 25
 assert_contains "component setup: 0.25 is ACM 5.0" "$OUT" "ACM version:    5.0"
-detect 26
-assert_eq "component setup: 0.26 fails" "$RC" 1
-assert_contains "component setup: 0.26 says what to do" "$OUT" "a row for 26 to acm_version_for"
+detect 27
+assert_eq "component setup: 0.27 fails" "$RC" 1
+assert_contains "component setup: 0.27 says what to do" "$OUT" "a row for 27 to acm_version_for"
 
 bundle_version() {
   RC=0
@@ -357,9 +357,9 @@ bundle_version() {
 }
 bundle_version 0.25
 assert_contains "bundle setup: 0.25 is ACM 5.0" "$OUT" "ACM version: 5.0"
-bundle_version 0.26
-assert_eq "bundle setup: 0.26 fails" "$RC" 1
-assert_contains "bundle setup: 0.26 says what to do" "$OUT" "a row for 26 to acm_version_for"
+bundle_version 0.27
+assert_eq "bundle setup: 0.27 fails" "$RC" 1
+assert_contains "bundle setup: 0.27 says what to do" "$OUT" "a row for 27 to acm_version_for"
 
 # The bundle step must not treat a previous ACM of 5.0 as text to replace everywhere.
 # TEST_ACM stands in for a future table row.
@@ -414,22 +414,23 @@ calc() {
 }
 assert_eq "tracker form: 0.24.1" "$(calc 0.24.1)" "ACM 2.17.0"
 assert_eq "tracker form: 0.25.0" "$(calc 0.25.0)" "ACM 5.0.0"
-rc=0; calc 0.26.0 >/dev/null 2>&1 || rc=$?
-assert_eq "tracker form: 0.26.0 fails" "$rc" 1
+assert_eq "tracker form: 0.26.0" "$(calc 0.26.0)" "ACM 5.1.0"
+rc=0; calc 0.27.0 >/dev/null 2>&1 || rc=$?
+assert_eq "tracker form: 0.27.0 fails" "$rc" 1
 
 description=$(bash -c 'source "$1"; VERSION=0.25.0; calculate_acm_version; _generate_parent_description 0.25.0 y "$ACM_VERSION"' \
   _ "$SCRIPT_DIR/jira-tracker.sh" 2>&1)
 assert_contains "tracker description says ACM 5.0.0" "$description" "**ACM Version:** ACM 5.0.0"
 
-rc=0; err=$("$SCRIPTS/release-notes/review-issue.sh" ACM-1 0.26.0 stage "$TMP/out" "$TMP/decision" 2>&1) || rc=$?
-assert_eq "review-issue.sh: 0.26.0 fails" "$rc" 1
-assert_contains "review-issue.sh: says what to do" "$err" "a row for 26 to acm_version_for"
+rc=0; err=$("$SCRIPTS/release-notes/review-issue.sh" ACM-1 0.27.0 stage "$TMP/out" "$TMP/decision" 2>&1) || rc=$?
+assert_eq "review-issue.sh: 0.27.0 fails" "$rc" 1
+assert_contains "review-issue.sh: says what to do" "$err" "a row for 27 to acm_version_for"
 
 echo "=== configure-downstream uses the mapping ==="
 # It must stop before looking for the release-data repository, which this HOME lacks.
-rc=0; out=$(HOME="$TMP" TRACKER_LIB=/nonexistent "$SCRIPTS/configure-downstream.sh" 0.26 2>&1) || rc=$?
-assert_eq "configure-downstream: 0.26 fails" "$rc" 1
-assert_contains "configure-downstream: says what to do" "$out" "a row for 26 to acm_version_for"
+rc=0; out=$(HOME="$TMP" TRACKER_LIB=/nonexistent "$SCRIPTS/configure-downstream.sh" 0.27 2>&1) || rc=$?
+assert_eq "configure-downstream: 0.27 fails" "$rc" 1
+assert_contains "configure-downstream: says what to do" "$out" "a row for 27 to acm_version_for"
 assert_not_contains "configure-downstream: fails before the repository" "$out" "konflux-release-data"
 
 # 0.24 to 0.25 in a fake release-data repository, whose 0.24 overlay has the ACM

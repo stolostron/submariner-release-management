@@ -16,6 +16,7 @@ acm_version_for() {
   case "$minor" in
     [7-9] | 1[0-9] | 2[0-4]) echo "2.$((minor - 7))" ;;
     25) echo "5.0" ;; # not 2.18: the 0.25 RPA has product_version "5.0"
+    26) echo "5.1" ;;
     [0-6])
       echo "❌ ERROR: No ACM version for Submariner $1 (minimum is 0.7, ACM 2.0)" >&2
       return 1
