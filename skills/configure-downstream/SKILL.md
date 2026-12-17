@@ -43,3 +43,21 @@ root. Otherwise, locate the checkout containing this `SKILL.md` and
 
 Run `scripts/configure-downstream.sh` with the supplied version as one argument.
 Do not combine arguments into a shell string or use `eval`.
+
+## No ACM version mapped yet
+
+The script fails immediately, before touching any repository, when this
+Y-stream has no recorded ACM version:
+
+```text
+❌ ERROR: No ACM version recorded for Submariner 0.Y.
+   Confirm the ACM release with the release owner (don't guess it), then add
+   a row for Y to acm_version_for.
+```
+
+Do not guess the ACM version yourself, and do not treat a Y.(minor-7) pattern
+from older rows as reliable - it already broke once (0.25 maps to ACM 5.0, not
+2.18). Ask the user (or the release owner, if different) to confirm the ACM
+version for this Y-stream. Once they confirm it, run
+`make add-acm-mapping VERSION=0.Y ACM=<confirmed-ACM-version>` to record it
+and update the matching test coverage in one step, then re-run this skill.

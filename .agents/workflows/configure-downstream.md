@@ -19,7 +19,9 @@ Configure Konflux for new Submariner version.
 **Workflow:** `~/konflux/konflux-release-data/tenants-config/cluster/kflux-prd-rh02/tenants/submariner-tenant/CLAUDE.md`
 
 **ACM version:** Scripts take it from `scripts/lib/acm-version.sh` and fail for a release it doesn't list. For a new
-Y-stream, confirm the ACM version with the release owner (don't guess it) and add its row there first.
+Y-stream, confirm the ACM version with the release owner (don't guess it), then add its row with
+`scripts/add-acm-mapping.sh 0.Y <confirmed-ACM-version>` (or `make add-acm-mapping VERSION=0.Y ACM=<confirmed-ACM-version>`),
+which also updates `scripts/lib/test-konflux-setup.sh`'s assertions to match.
 
 ## Done When
 
