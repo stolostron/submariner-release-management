@@ -452,6 +452,22 @@ assert_contains "configure-downstream: unrelated text kept" "$patch" "note: v2.1
 assert_not_contains "configure-downstream: unrelated text isn't a leftover" "$out" "Old version references"
 assert_contains "configure-downstream: overlay commit reached" "$out" "Commit 1: Created overlay structure"
 
+echo "=== Step 3 scripts reach the Linux VM ==="
+# The RPM lockfile step needs subscription-manager, which is RHEL-only, so both
+# entry points must re-exec in the VM on macOS and must take the repo base from
+# SUBMARINER_BASE: inside the VM $HOME is the guest's home, where the host repos
+# are not mounted, so a hardcoded $HOME/go silently finds no repositories.
+for _s in konflux-component-setup.sh tekton-component-setup.sh; do
+  _src=$(cat "$SCRIPTS/$_s")
+  assert_contains "$_s: re-execs in the Linux VM" "$_src" "linux_vm_reexec"
+  assert_contains "$_s: guards the re-exec so sourcing skips it" "$_src" \
+    '[[ "${BASH_SOURCE[0]}" == "$0" ]]'
+  assert_contains "$_s: repo base comes from SUBMARINER_BASE" "$_src" \
+    'SUBMARINER_BASE:-$HOME/go/src/submariner-io'
+  assert_not_contains "$_s: no hardcoded \$HOME repo paths left" \
+    "$(grep -v 'SUBMARINER_BASE:-' <<< "$_src")" '$HOME/go/src/submariner-io'
+done
+
 echo "=== No other copy of the math ==="
 others=$(grep -rnE '(MINOR[A-Z_]*|minor|[A-Z_]*VERSION[A-Z_]*) - 7\)|redhat:acm:2\.\$' "$SCRIPTS" \
   --exclude=acm-version.sh --exclude=test-konflux-setup.sh || true)

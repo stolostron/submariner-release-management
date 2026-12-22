@@ -45,6 +45,16 @@ source "$SCRIPT_DIR/lib/dockerfile-version.sh"
 source "$SCRIPT_DIR/lib/acm-version.sh"
 # shellcheck source=lib/cel-filter.sh
 source "$SCRIPT_DIR/lib/cel-filter.sh"
+# shellcheck source=lib/linux-vm.sh
+source "$SCRIPT_DIR/lib/linux-vm.sh"
+
+# The RPM lockfile step needs subscription-manager, which exists only on RHEL, so
+# on macOS this re-execs in the Linux VM (as rpm-lockfile-update.sh does). Must run
+# before the Bash 4 associative arrays below, since macOS ships Bash 3.2. Sourcing
+# skips it, which is how the tests drive individual steps on the host.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  linux_vm_reexec "$0" "$@"
+fi
 
 # ━━━ CONSTANTS ━━━
 
@@ -63,14 +73,17 @@ declare -A COMPONENT_META=(
   ["subctl"]="gomod:yes:"
 )
 
-# Repository shortcuts
+# Repository shortcuts.
+# SUBMARINER_BASE is the host path the VM mounts, which linux_vm_reexec forwards:
+# inside the VM $HOME is the guest's home, where nothing is mounted.
+SUBMARINER_BASE="${SUBMARINER_BASE:-$HOME/go/src/submariner-io}"
 declare -A REPO_SHORTCUTS=(
-  ["operator"]="$HOME/go/src/submariner-io/submariner-operator"
-  ["submariner-operator"]="$HOME/go/src/submariner-io/submariner-operator"
-  ["submariner"]="$HOME/go/src/submariner-io/submariner"
-  ["lighthouse"]="$HOME/go/src/submariner-io/lighthouse"
-  ["shipyard"]="$HOME/go/src/submariner-io/shipyard"
-  ["subctl"]="$HOME/go/src/submariner-io/subctl"
+  ["operator"]="$SUBMARINER_BASE/submariner-operator"
+  ["submariner-operator"]="$SUBMARINER_BASE/submariner-operator"
+  ["submariner"]="$SUBMARINER_BASE/submariner"
+  ["lighthouse"]="$SUBMARINER_BASE/lighthouse"
+  ["shipyard"]="$SUBMARINER_BASE/shipyard"
+  ["subctl"]="$SUBMARINER_BASE/subctl"
 )
 
 # ━━━ GLOBAL VARIABLES ━━━

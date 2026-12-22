@@ -16,10 +16,23 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/platform.sh"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SUBMARINER_BASE="$HOME/go/src/submariner-io"
 
 # shellcheck source=lib/git-utils.sh
 source "$SCRIPT_DIR/lib/git-utils.sh" 2>/dev/null || true
+# shellcheck source=lib/linux-vm.sh
+source "$SCRIPT_DIR/lib/linux-vm.sh"
+
+# Enter the Linux VM once for the whole fan-out rather than per component: the
+# RPM lockfile step needs subscription-manager, which does not exist on macOS.
+# The inner script's own re-exec is then a no-op, since it is already on Linux.
+# Sourcing skips this, which is how the tests reach check_bot_branches.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  linux_vm_reexec "$0" "$@"
+fi
+
+# SUBMARINER_BASE is the host path the VM mounts, forwarded by linux_vm_reexec:
+# inside the VM $HOME is the guest's home, where nothing is mounted.
+SUBMARINER_BASE="${SUBMARINER_BASE:-$HOME/go/src/submariner-io}"
 
 # ━━━ COMPONENT PAIRS ━━━
 # Format: "repo:component"
