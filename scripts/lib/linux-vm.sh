@@ -20,7 +20,13 @@ linux_vm_reexec() {
   linux_vm_exists && "$LIMACTL" start --tty=false "$LINUX_VM_NAME" >&2 ||
     { echo "❌ Linux VM '$LINUX_VM_NAME' unavailable. Create it: make linux-vm-setup" >&2; exit 1; }
   # The VM has no gh login or secrets of its own; pass what the scripts read (visible in ps, like the activation key)
-  local -a vars=("SUBMARINER_BASE=$base")
+  # TERM: a non-interactive `limactl shell` sets none, and the component repos'
+  # .rpm-lockfiles/check-repo-access.sh runs `tput` under `set -e`, so an unset or
+  # colourless TERM aborts it before it tests a single repository, which reads as an
+  # entitlement failure. Keep a usable caller TERM; 'dumb' has no setaf, so it fails too.
+  local term="${TERM:-}"
+  case "$term" in "" | dumb | unknown) term=xterm ;; esac
+  local -a vars=("SUBMARINER_BASE=$base" "TERM=$term")
   for var in ENTITLEMENT_PASSWORD RH_ORG RH_ACTIVATION_KEY RH_REGISTRY_USER RH_REGISTRY_PASSWORD; do
     [ -z "${!var:-}" ] || vars+=("$var=${!var}")
   done
