@@ -452,6 +452,37 @@ assert_contains "configure-downstream: unrelated text kept" "$patch" "note: v2.1
 assert_not_contains "configure-downstream: unrelated text isn't a leftover" "$out" "Old version references"
 assert_contains "configure-downstream: overlay commit reached" "$out" "Commit 1: Created overlay structure"
 
+echo "=== Branch selection does not depend on the checked-out worktree ==="
+# git ls-tree does no pathspec globbing, so the old wildcard check only passed
+# when the shell expanded the glob against the current worktree. That made each
+# component's branch choice depend on whichever branch the previous component
+# left behind, and sent work to already-merged bot branches.
+sel_repo=$(mktemp -d)
+(
+  cd "$sel_repo"
+  git init -q -b release-0.24 .
+  git config user.email t@example.com && git config user.name t
+  mkdir -p .tekton && echo x > .tekton/nettest-0-24-push.yaml
+  git add -A && git commit -qm init
+  git checkout -q -b release-0.26
+  echo x > .tekton/nettest-0-26-push.yaml
+  git add -A && git commit -qm tekton-0-26
+  # Leave the worktree on a branch with no 0-26 files: the glob cannot expand.
+  git checkout -q release-0.24
+)
+sel_check() {
+  (cd "$sel_repo" && grep -q "^\.tekton/nettest-0-26-" \
+    <<< "$(git ls-tree -r --name-only release-0.26 -- '.tekton/' 2>/dev/null)" \
+    && echo found || echo missing)
+}
+assert_eq "branch selection: finds .tekton on the release branch from a foreign worktree" \
+  "$(sel_check)" "found"
+# shellcheck disable=SC2337  # deliberately the pre-fix form, kept verbatim
+sel_old=$( (cd "$sel_repo" && git ls-tree -r release-0.26 -- ".tekton/nettest-0-26-"* 2>/dev/null | grep -q . \
+  && echo found || echo missing) )
+assert_eq "branch selection: the old wildcard pathspec is what regressed" "$sel_old" "missing"
+rm -rf "$sel_repo"
+
 echo "=== No other copy of the math ==="
 others=$(grep -rnE '(MINOR[A-Z_]*|minor|[A-Z_]*VERSION[A-Z_]*) - 7\)|redhat:acm:2\.\$' "$SCRIPTS" \
   --exclude=acm-version.sh --exclude=test-konflux-setup.sh || true)

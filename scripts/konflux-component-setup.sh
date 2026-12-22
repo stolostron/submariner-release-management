@@ -331,8 +331,16 @@ Solutions:
     local BOT_BRANCH="konflux-${COMPONENT}-${VERSION_DASH}"
 
     # Try release branch first if it has this component's .tekton files (bot PR already merged)
+    #
+    # Match on ls-tree's output rather than passing a wildcard pathspec: git
+    # ls-tree does no globbing (it rejects even :(glob) magic), so a literal
+    # ".tekton/foo-0-26-*" pathspec silently matches nothing. The check used to
+    # pass only when the *shell* expanded the glob against the checked-out
+    # worktree, which made the branch choice depend on whichever branch the
+    # previously processed component happened to leave behind.
     if git show-ref --verify --quiet "refs/heads/$RELEASE_BRANCH" && \
-       git ls-tree -r "$RELEASE_BRANCH" -- ".tekton/${COMPONENT}-${VERSION_DASH}-"* 2>/dev/null | grep -q .; then
+       grep -q "^\.tekton/${COMPONENT}-${VERSION_DASH}-" \
+         <<< "$(git ls-tree -r --name-only "$RELEASE_BRANCH" -- '.tekton/' 2>/dev/null)"; then
       git checkout "$RELEASE_BRANCH" || die "Failed to checkout branch: $RELEASE_BRANCH"
       echo "✅ Checked out: $RELEASE_BRANCH (bot PR already merged)"
 
