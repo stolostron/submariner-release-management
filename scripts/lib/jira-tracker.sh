@@ -735,6 +735,13 @@ create_release_tracker() {
   # acli --from-json passes additionalAttributes keys straight through to the
   # Jira REST API fields object.
   local component_id="33720" # "Multicluster Networking[ext]"
+  local activity_type_id="10610" # Activity Type: "Product / Portfolio Work"
+  # acli resolves "@me" from its own token, which is not always the Jira account
+  # that ACM will accept as an assignee: on 2026-12-17 it returned an identity in
+  # another realm and every subtask create failed with "cannot be assigned
+  # issues", leaving a parent with no children. Set JIRA_TRACKER_ASSIGNEE to an
+  # explicit accountId where that happens; creates still fall back to unassigned.
+  local tracker_assignee="${JIRA_TRACKER_ASSIGNEE:-@me}"
   # Description must be ADF; wrap each non-empty line as a paragraph node.
   local adf_paragraphs
   adf_paragraphs=$(printf '%s' "$desc_text" | while IFS= read -r line || [ -n "$line" ]; do
@@ -744,6 +751,7 @@ create_release_tracker() {
   jq -n \
     --arg summary "Release Submariner $version" \
     --arg component "$component_id" \
+    --arg activityType "$activity_type_id" \
     --argjson labels '["release-tracking","submariner","'"$version_label"'"]' \
     --argjson paragraphs "$adf_paragraphs" \
     '{
@@ -754,7 +762,7 @@ create_release_tracker() {
       description: {type:"doc",version:1,content:$paragraphs},
       additionalAttributes: {
         components: [{id:$component}],
-        customfield_10464: {id:"10608"}
+        customfield_10464: {id:$activityType}
       }
     }' > "$create_json_file"
 
@@ -765,7 +773,7 @@ create_release_tracker() {
   else
     parent_output=$(_acli jira workitem create \
       --from-json "$create_json_file" \
-      --assignee "@me" \
+      --assignee "$tracker_assignee" \
       --json </dev/null) || {
       echo "❌ ERROR: Failed to create parent task" >&2
       rm -f "$create_json_file"
@@ -803,7 +811,7 @@ create_release_tracker() {
     if [ "$step_key" = "qeValidation" ]; then
       sub_assignee="${qe_assignee:-}"
     else
-      sub_assignee="@me"
+      sub_assignee="$tracker_assignee"
     fi
 
     sub_json_file=$(mktemp --suffix=.json)
@@ -813,6 +821,7 @@ create_release_tracker() {
       --arg parent "$parent_key" \
       --arg summary "$title" \
       --arg component "$component_id" \
+      --arg activityType "$activity_type_id" \
       --argjson labels '["release-tracking","'"$version_label"'"]' \
       --argjson paragraphs "$sub_adf_paragraphs" \
       --arg assignee "$sub_assignee" \
@@ -825,7 +834,7 @@ create_release_tracker() {
         description: {type:"doc",version:1,content:$paragraphs},
         additionalAttributes: {
           components: [{id:$component}],
-          customfield_10464: {id:"10608"}
+          customfield_10464: {id:$activityType}
         }
       } + (if $assignee != "" then {assignee: $assignee} else {} end)' > "$sub_json_file"
 
@@ -833,16 +842,31 @@ create_release_tracker() {
       echo "[DRY RUN] Would create: Sub-task '$title' under $parent_key" >&2
       subtask_count=$((subtask_count + 1))
     else
-      local sub_output
-      if sub_output=$(_acli jira workitem create --from-json "$sub_json_file" --json </dev/null 2>/dev/null); then
+      local sub_output sub_err sub_rc=0 sub_unassigned=""
+      sub_err=$(mktemp)
+      sub_output=$(_acli jira workitem create --from-json "$sub_json_file" --json </dev/null 2>"$sub_err") || sub_rc=$?
+      # An assignee the project will not accept fails the whole create. Keep the
+      # subtask: retry once without it rather than lose the step from the tracker.
+      if [ "$sub_rc" -ne 0 ] && [ -n "$sub_assignee" ] && grep -qF 'cannot be assigned issues' "$sub_err"; then
+        jq 'del(.assignee)' "$sub_json_file" > "$sub_json_file.un" && mv "$sub_json_file.un" "$sub_json_file"
+        sub_rc=0
+        sub_output=$(_acli jira workitem create --from-json "$sub_json_file" --json </dev/null 2>"$sub_err") || sub_rc=$?
+        sub_unassigned=" (unassigned — '$sub_assignee' is not assignable)"
+      fi
+      if [ "$sub_rc" -eq 0 ]; then
         local sub_key
         sub_key=$(echo "$sub_output" | jq -r '.key // empty' 2>/dev/null) || sub_key=""
-        echo "  ✓ $title ($sub_key)" >&2
+        echo "  ✓ $title ($sub_key)${sub_unassigned}" >&2
         subtask_count=$((subtask_count + 1))
       else
+        # Print acli's reason. Discarding it once cost a whole afternoon: 18 of 19
+        # subtasks failed with a bare "Failed to create" and the assignee error
+        # behind it only surfaced by rerunning the create by hand.
         echo "  ❌ Failed to create: $title" >&2
+        sed 's/^/       /' "$sub_err" >&2
         failed_count=$((failed_count + 1))
       fi
+      rm -f "$sub_err"
     fi
 
     rm -f "$sub_json_file"

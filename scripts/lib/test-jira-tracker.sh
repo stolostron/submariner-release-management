@@ -244,8 +244,10 @@ _payloads=$(mktemp)
   create_release_tracker 0.24.1 z-stream >/dev/null 2>&1
 )
 assert_eq "create payloads: two parents and 34 subtasks" "$(jq -s length "$_payloads")" 36
+# 10610 is "Product / Portfolio Work". 10608 is "Quality / Stability / Reliability",
+# which every tracker was tagged with until this was corrected.
 assert_eq "create payloads: Activity Type on every issue" \
-  "$(jq -s 'all(.[]; .additionalAttributes.customfield_10464.id == "10608")' "$_payloads")" true
+  "$(jq -s 'all(.[]; .additionalAttributes.customfield_10464.id == "10610")' "$_payloads")" true
 assert_eq "create payloads: component on every issue" \
   "$(jq -s 'all(.[]; .additionalAttributes.components == [{id:"33720"}])' "$_payloads")" true
 assert_eq "create payloads: subtask parent retained" \
